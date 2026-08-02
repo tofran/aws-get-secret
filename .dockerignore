@@ -1,0 +1,6 @@
+aws-get-secret
+.env
+.github
+scripts
+.gitignore
+.dockerignore

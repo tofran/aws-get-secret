@@ -1,0 +1,61 @@
+name: Build and push
+
+on:
+  push:
+    branches:
+      - main
+  release:
+    types:
+      - published
+  workflow_dispatch:
+
+jobs:
+  build_and_push:
+    name: Build and push image
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    uses: significa/actions/.github/workflows/docker-image.yaml@main
+    with:
+      image_name: aws-get-secret
+
+  build_binaries:
+    name: Build binaries
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include:
+          - go_os: linux
+            go_arch: amd64
+          - go_os: linux
+            go_arch: arm64
+          - go_os: darwin
+            go_arch: amd64
+          - go_os: darwin
+            go_arch: arm64
+          - go_os: windows
+            go_arch: amd64
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build
+        env:
+          GO_OS: ${{ matrix.go_os }}
+          GO_ARCH: ${{ matrix.go_arch }}
+        run: |
+          EXT=""
+          [ "$GO_OS" = "windows" ] && EXT=".exe"
+          go build -o "aws-get-secret_${GO_OS}_${GO_ARCH}${EXT}" .
+
+      - name: Upload to release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: aws-get-secret_*

@@ -1,0 +1,55 @@
+name: Integration tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: integration-tests
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  integration-test:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      TEST_ENV_NAME: github-actions
+      AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE }}
+          aws-region: us-east-1 # us-east-1 is required for OIDC token exchange
+          disable-retry: true
+          
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build binary
+        run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o aws-get-secret .
+
+      - name: Create test secrets
+        run: bash test-scripts/create-test-secrets.sh "$TEST_ENV_NAME" "$AWS_REGION"
+        
+
+      - name: Run integration tests
+        run: bash test-scripts/integration-test.sh ./aws-get-secret "$TEST_ENV_NAME" "$AWS_REGION"
+
+      - name: Teardown test secrets
+        if: always()
+        run: bash test-scripts/teardown-test-secrets.sh "$TEST_ENV_NAME" "$AWS_REGION"
