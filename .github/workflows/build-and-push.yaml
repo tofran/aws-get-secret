@@ -53,7 +53,7 @@ jobs:
         run: |
           EXT=""
           [ "$GO_OS" = "windows" ] && EXT=".exe"
-          go build -o "aws-get-secret_${GO_OS}_${GO_ARCH}${EXT}" .
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "aws-get-secret_${GO_OS}_${GO_ARCH}${EXT}" .
 
       - name: Upload to release
         uses: softprops/action-gh-release@v3
